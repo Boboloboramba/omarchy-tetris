@@ -291,31 +291,53 @@ Item {
     return true
   }
 
+  // Piece waiting to be written to the board (deferred if line clear animation is running)
+  property var pendingLockCells: []
+  property string pendingLockType: ""
+
   function lockPiece() {
-    // Snapshot current piece data BEFORE checkLines/spawnPiece can overwrite them
+    // Snapshot piece data before anything can overwrite it
     var cells = root.curCells
     var lockedType = root.curType
+
+    // Store as pending -- will be written to board after any clear animation
+    root.pendingLockCells = cells
+    root.pendingLockType = lockedType
+
+    // Small particle burst at lock position
     var cx = 0, cy = 0
     for (var i = 0; i < cells.length; i++) {
-      var r = cells[i][0], c = cells[i][1]
-      if (r >= 0 && r < root.rows && c >= 0 && c < root.cols) {
-        root.boardCells[r][c] = lockedType
-        root.boardColors[r][c] = lockedType
-        cx += root.boardX + (c + 0.5) * root.cellSize
-        cy += root.boardY + (r + 0.5) * root.cellSize
+      if (cells[i][0] >= 0) {
+        cx += root.boardX + (cells[i][1] + 0.5) * root.cellSize
+        cy += root.boardY + (cells[i][0] + 0.5) * root.cellSize
       }
     }
-    cx /= cells.length
-    cy /= cells.length
-
-    // Lock sound + small particle burst
+    cx /= cells.length; cy /= cells.length
     sLock.play()
     root.spark(cx, cy, root.glowColors[lockedType], 6)
 
     // Check for line clears (may call spawnPiece which overwrites curType/curCells)
     root.checkLines()
 
+    // If no clear animation is running, write the piece to the board now
+    if (root.clearingRows.length === 0) {
+      root.writePendingToBoard()
+    }
+    // Otherwise, finishClear() will call writePendingToBoard() after the shift
+
     root.holdUsed = false
+  }
+
+  function writePendingToBoard() {
+    var cells = root.pendingLockCells
+    var t = root.pendingLockType
+    for (var i = 0; i < cells.length; i++) {
+      var r = cells[i][0], c = cells[i][1]
+      if (r >= 0 && r < root.rows && c >= 0 && c < root.cols) {
+        root.boardCells[r][c] = t
+        root.boardColors[r][c] = t
+      }
+    }
   }
 
   // ------------------------------------------------------------- line clearing
@@ -387,6 +409,9 @@ Item {
       root.boardCells.unshift(row)
       root.boardColors.unshift(crow)
     }
+
+    // Write the locked piece to the board NOW (after row shift is complete)
+    root.writePendingToBoard()
 
     // Score
     var n = fullRows.length
