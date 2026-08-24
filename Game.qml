@@ -490,26 +490,28 @@ Item {
     }
     root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY)
     root.score += dropped * 2
-    sHardDrop.play()
+    var dropType = root.curType
+    var dropCells = root.curCells
 
-    // Burst at landing position
-    var cells = root.curCells
+    // Lock first so the piece appears on the board
+    root.lockPiece()
+
+    // Then small dust puff at landing position
     var cx = 0, cy = 0
     var cnt = 0
-    for (var i = 0; i < cells.length; i++) {
-      if (cells[i][0] >= 0) {
-        cx += root.boardX + (cells[i][1] + 0.5) * root.cellSize
-        cy += root.boardY + (cells[i][0] + 0.5) * root.cellSize
+    for (var i = 0; i < dropCells.length; i++) {
+      if (dropCells[i][0] >= 0) {
+        cx += root.boardX + (dropCells[i][1] + 0.5) * root.cellSize
+        cy += root.boardY + (dropCells[i][0] + 0.5) * root.cellSize
         cnt++
       }
     }
     if (cnt > 0) {
       cx /= cnt; cy /= cnt
-      root.burst(cx, cy, root.glowColors[root.curType], 14, 350)
-      root.burst(cx, cy, "#ffffff", 6, 200)
+      root.spark(cx, cy, root.glowColors[dropType], 5)
     }
 
-    root.lockPiece()
+    sHardDrop.play()
   }
 
   function doHold() {
