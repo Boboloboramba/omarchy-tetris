@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "local.tetris",
+  "name": "Omarchy Tetris",
+  "version": "1.0.0",
+  "author": "robertetheridge",
+  "description": "Full-screen Tetris with particle explosions, line-clear fireworks, and retro sound effects. Stack, clear, and chase the high score.",
+  "kinds": [
+    "panel",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "Tetris.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarchy Tetris",
+    "description": "Play full-screen Tetris with particle effects",
+    "category": "Fun",
+    "allowMultiple": false
+  }
+}
