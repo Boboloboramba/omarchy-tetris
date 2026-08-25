@@ -190,7 +190,7 @@ Item {
     }
     var pw = maxX - minX + 1
     root.curX = Math.floor((root.cols - pw) / 2) - minX
-    root.curY = type === "I" ? -1 : 0
+    root.curY = 0
     root.curCells = pieceCells(type, 0, root.curX, root.curY)
     root.locking = false
     root.lockTimer = 0
