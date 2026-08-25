@@ -305,20 +305,26 @@ Item {
   function moveLeft() {
     if (fits(root.curType, root.curRot, root.curX - 1, root.curY)) {
       root.curX--; root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY); sMove.play()
-      if (root.locking) root.lockTimer = 0; return true
+      if (root.locking) root.lockTimer = 0
+      boardCanvas.requestPaint()
+      return true
     }
     return false
   }
   function moveRight() {
     if (fits(root.curType, root.curRot, root.curX + 1, root.curY)) {
       root.curX++; root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY); sMove.play()
-      if (root.locking) root.lockTimer = 0; return true
+      if (root.locking) root.lockTimer = 0
+      boardCanvas.requestPaint()
+      return true
     }
     return false
   }
   function moveDown() {
     if (fits(root.curType, root.curRot, root.curX, root.curY + 1)) {
-      root.curY++; root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY); return true
+      root.curY++; root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY)
+      boardCanvas.requestPaint()
+      return true
     }
     return false
   }
@@ -458,47 +464,56 @@ Item {
 
   // ---- Input (set flags only -- movement handled in tick) ----
   function handleKey(event) {
-    switch (event.key) {
-      case Qt.Key_Escape: if (root.onExit) root.onExit(); event.accepted = true; break
-      case Qt.Key_Space:
-        if (root.state === "title" || root.state === "gameover") root.startGame()
-        else if (root.state === "playing") root.hardDrop()
-        event.accepted = true; break
-      case Qt.Key_Return: case Qt.Key_Enter:
-        if (root.state === "title" || root.state === "gameover") { root.startGame(); event.accepted = true }; break
-      case Qt.Key_P: if (root.state === "playing") { root.paused = !root.paused; sUi.play(); event.accepted = true }; break
-      case Qt.Key_R: if (root.state === "playing") { root.startGame(); event.accepted = true }; break
-      case Qt.Key_Left: case Qt.Key_A:
-        root.keyLeft = true; event.accepted = true; break
-      case Qt.Key_Right: case Qt.Key_D:
-        root.keyRight = true; event.accepted = true; break
-      case Qt.Key_Down: case Qt.Key_S:
-        root.keyDown = true; event.accepted = true; break
-      case Qt.Key_Up: case Qt.Key_W: case Qt.Key_X:
-        if (root.state === "playing") root.rotate(); event.accepted = true; break
-      case Qt.Key_Z: case Qt.Key_Control:
-        if (root.state === "playing") {
-          root.curRot = (root.curRot + 3) % 4
-          for (var i = 0; i < root.wallKicks.length; i++) {
-            var dx = root.wallKicks[i][0], dy = root.wallKicks[i][1]
-            if (fits(root.curType, root.curRot, root.curX + dx, root.curY + dy)) {
-              root.curX += dx; root.curY += dy
-              root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY)
-              sRotate.play(); if (root.locking) root.lockTimer = 0; break
-            }
+    var k = event.key
+    if (k === Qt.Key_Escape) {
+      if (root.onExit) root.onExit()
+      event.accepted = true
+    } else if (k === Qt.Key_Space) {
+      if (root.state === "title" || root.state === "gameover") root.startGame()
+      else if (root.state === "playing") root.hardDrop()
+      event.accepted = true
+    } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+      if (root.state === "title" || root.state === "gameover") { root.startGame(); event.accepted = true }
+    } else if (k === Qt.Key_P) {
+      if (root.state === "playing") { root.paused = !root.paused; sUi.play(); event.accepted = true }
+    } else if (k === Qt.Key_R) {
+      if (root.state === "playing") { root.startGame(); event.accepted = true }
+    } else if (k === Qt.Key_Left || k === Qt.Key_A) {
+      root.keyLeft = true
+      event.accepted = true
+    } else if (k === Qt.Key_Right || k === Qt.Key_D) {
+      root.keyRight = true
+      event.accepted = true
+    } else if (k === Qt.Key_Down || k === Qt.Key_S) {
+      root.keyDown = true
+      event.accepted = true
+    } else if (k === Qt.Key_Up || k === Qt.Key_W || k === Qt.Key_X) {
+      if (root.state === "playing") root.rotate()
+      event.accepted = true
+    } else if (k === Qt.Key_Z || k === Qt.Key_Control) {
+      if (root.state === "playing") {
+        root.curRot = (root.curRot + 3) % 4
+        for (var i = 0; i < root.wallKicks.length; i++) {
+          var dx = root.wallKicks[i][0], dy = root.wallKicks[i][1]
+          if (fits(root.curType, root.curRot, root.curX + dx, root.curY + dy)) {
+            root.curX += dx; root.curY += dy
+            root.curCells = pieceCells(root.curType, root.curRot, root.curX, root.curY)
+            sRotate.play(); if (root.locking) root.lockTimer = 0; break
           }
         }
-        event.accepted = true; break
-      case Qt.Key_C: case Qt.Key_Shift:
-        if (root.state === "playing") root.doHold(); event.accepted = true; break
+      }
+      event.accepted = true
+    } else if (k === Qt.Key_C || k === Qt.Key_Shift) {
+      if (root.state === "playing") root.doHold()
+      event.accepted = true
     }
   }
+
   function handleKeyUp(event) {
-    switch (event.key) {
-      case Qt.Key_Left: case Qt.Key_A: root.keyLeft = false; event.accepted = true; break
-      case Qt.Key_Right: case Qt.Key_D: root.keyRight = false; event.accepted = true; break
-      case Qt.Key_Down: case Qt.Key_S: root.keyDown = false; event.accepted = true; break
-    }
+    var k = event.key
+    if (k === Qt.Key_Left || k === Qt.Key_A) { root.keyLeft = false; event.accepted = true }
+    else if (k === Qt.Key_Right || k === Qt.Key_D) { root.keyRight = false; event.accepted = true }
+    else if (k === Qt.Key_Down || k === Qt.Key_S) { root.keyDown = false; event.accepted = true }
   }
   function handleClick() { if (root.state === "title" || root.state === "gameover") root.startGame() }
 
