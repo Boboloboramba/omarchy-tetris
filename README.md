@@ -2,7 +2,7 @@
 
 A full-screen Tetris game for the [Omarchy](https://omarchy.org) desktop environment, built as a Quickshell plugin.
 
-![Tetris](https://img.shields.io/badge/play-Tetris-ff5e7d?style=for-the-badge)
+![Tetris Screenshot](screenshot-2026-08-25_10-57-52.png)
 
 ## Features
 
