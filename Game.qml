@@ -52,13 +52,9 @@ Item {
   property string lastKey: ""
   property bool keyFocus: false
 
-  property var clearingRows: []
-  property real clearAnimTimer: 0
-  property real clearAnimDuration: 0.35
-
-  // Pending lock data (written to board after clear animation)
-  property var pendingCells: []
-  property string pendingType: ""
+  // Move throttle (limit left/right to ~10 moves/sec)
+  property real moveTimer: 0
+  property real moveInterval: 0.06
 
   property var pieceColors: ({
     "I": ["#00f0f0", "#008b8b"],
@@ -202,7 +198,10 @@ Item {
     var cells = root.curCells
     var t = root.curType
 
-    // Check for line clears first
+    // Write piece to board immediately
+    root.writePieceToBoard(cells, t)
+
+    // Check for full rows
     var fullRows = []
     for (var r = 0; r < root.rows; r++) {
       var full = true
@@ -212,15 +211,21 @@ Item {
       if (full) fullRows.push(r)
     }
 
+    // Clear lines immediately (no animation -- avoids board corruption)
     if (fullRows.length > 0) {
-      // Defer writing: store piece, start animation
-      root.pendingCells = cells
-      root.pendingType = t
-      root.clearingRows = fullRows
-      root.clearAnimTimer = 0
+      for (var i = fullRows.length - 1; i >= 0; i--) {
+        root.board.splice(fullRows[i] * root.cols, root.cols)
+      }
+      for (var j = 0; j < fullRows.length; j++) {
+        var empty = []
+        for (var cc = 0; cc < root.cols; cc++) empty.push("")
+        root.board.splice(0, 0, empty)
+      }
+      root.boardVersion++
+
       // Particles
-      for (var i = 0; i < fullRows.length; i++) {
-        var row = fullRows[i]
+      for (var pi = 0; pi < fullRows.length; pi++) {
+        var row = fullRows[pi]
         for (var c2 = 0; c2 < root.cols; c2++) {
           var ct = getCell(row, c2)
           if (ct !== "") root.burst(root.boardX + (c2 + 0.5) * root.cellSize, root.boardY + (row + 0.5) * root.cellSize, root.glowColors[ct], 4, 200)
@@ -231,20 +236,37 @@ Item {
       else if (n === 3) sClear3.play()
       else if (n === 2) sClear2.play()
       else sClear1.play()
-    } else {
-      // No lines: write piece to board immediately, then spawn
-      root.writePieceToBoard(cells, t)
-      root.spawnPiece(root.popNext())
+
+      // Score
+      if (n === 1) root.score += 100 * root.level
+      else if (n === 2) root.score += 300 * root.level
+      else if (n === 3) root.score += 500 * root.level
+      else if (n >= 4) root.score += 800 * root.level
+      root.lines += n
+
+      var newLevel = Math.floor(root.lines / 10) + 1
+      if (newLevel > root.level) { root.level = newLevel; sLevelUp.play(); root.levelUpFx() }
+
+      if (root.score > root.highScore) {
+        root.highScore = root.score
+        writeScoreProc.command = ["bash", "-c", "mkdir -p ~/.local/share/omarchy-tetris && echo " + root.score + " > ~/.local/share/omarchy-tetris/highscore"]
+        writeScoreProc.running = true
+      }
+
+      root.dropInterval = Math.max(0.05, 0.8 - (root.level - 1) * 0.07)
     }
 
+    // Lock sound + spark
     sLock.play()
-    // Spark at center of locked piece
     var cx = 0, cy = 0, cnt = 0
-    for (var j = 0; j < cells.length; j++) {
-      if (cells[j][0] >= 0) { cx += root.boardX + (cells[j][1] + 0.5) * root.cellSize; cy += root.boardY + (cells[j][0] + 0.5) * root.cellSize; cnt++ }
+    for (var j2 = 0; j2 < cells.length; j2++) {
+      if (cells[j2][0] >= 0) { cx += root.boardX + (cells[j2][1] + 0.5) * root.cellSize; cy += root.boardY + (cells[j2][0] + 0.5) * root.cellSize; cnt++ }
     }
     if (cnt > 0) { cx /= cnt; cy /= cnt; root.spark(cx, cy, root.glowColors[t], 5) }
     root.holdUsed = false
+
+    // Spawn next piece
+    root.spawnPiece(root.popNext())
   }
 
   function writePieceToBoard(cells, type) {
@@ -258,40 +280,7 @@ Item {
   }
 
   function finishClear() {
-    var fullRows = root.clearingRows
-    // Remove full rows
-    for (var i = fullRows.length - 1; i >= 0; i--) {
-      root.board.splice(fullRows[i] * root.cols, root.cols)
-    }
-    // Add empty rows at top
-    for (var j = 0; j < fullRows.length; j++) {
-      var empty = []
-      for (var c = 0; c < root.cols; c++) empty.push("")
-      root.board.splice(0, 0, empty)
-    }
-    // Write the pending (locked) piece to the now-shifted board
-    root.writePieceToBoard(root.pendingCells, root.pendingType)
-
-    // Score
-    var n = fullRows.length
-    if (n === 1) root.score += 100 * root.level
-    else if (n === 2) root.score += 300 * root.level
-    else if (n === 3) root.score += 500 * root.level
-    else if (n >= 4) root.score += 800 * root.level
-    root.lines += n
-
-    var newLevel = Math.floor(root.lines / 10) + 1
-    if (newLevel > root.level) { root.level = newLevel; sLevelUp.play(); root.levelUpFx() }
-
-    if (root.score > root.highScore) {
-      root.highScore = root.score
-      writeScoreProc.command = ["bash", "-c", "mkdir -p ~/.local/share/omarchy-tetris && echo " + root.score + " > ~/.local/share/omarchy-tetris/highscore"]
-      writeScoreProc.running = true
-    }
-
-    root.clearingRows = []
-    root.dropInterval = Math.max(0.05, 0.8 - (root.level - 1) * 0.07)
-    root.spawnPiece(root.popNext())
+    // No longer used -- lines are cleared immediately in lockPiece()
   }
 
   // ---- Ghost ----
@@ -401,7 +390,7 @@ Item {
   function startTitle() { root.state = "title"; root.paused = false }
   function startGame() {
     root.score = 0; root.level = 1; root.lines = 0; root.holdType = ""; root.holdUsed = false
-    root.bag = []; root.nextQueue = []; root.clearingRows = []; root.dropInterval = 0.8
+    root.bag = []; root.nextQueue = []; root.dropInterval = 0.8
     sUi.play(); root.makeBoard(); root.fillNextQueue(); root.state = "playing"
     root.spawnPiece(root.popNext())
   }
@@ -431,15 +420,13 @@ Item {
     stepParticles(dt)
     if (root.paused || root.state !== "playing") return
 
-    if (root.clearingRows.length > 0) {
-      root.clearAnimTimer += dt
-      if (root.clearAnimTimer >= root.clearAnimDuration) root.finishClear()
-      return
+    // Throttled left/right movement (~10 moves/sec when held)
+    root.moveTimer += dt
+    if (root.moveTimer >= root.moveInterval) {
+      root.moveTimer = 0
+      if (root.keyLeft) root.moveLeft()
+      if (root.keyRight) root.moveRight()
     }
-
-    // Move left/right while held (like Breakout paddle)
-    if (root.keyLeft) root.moveLeft()
-    if (root.keyRight) root.moveRight()
 
     root.dropTimer += dt
     var interval = root.keyDown ? Math.max(0.03, root.dropInterval * 0.1) : root.dropInterval
@@ -518,7 +505,7 @@ Item {
   function handleClick() { if (root.state === "title" || root.state === "gameover") root.startGame() }
 
   function debug() {
-    return JSON.stringify({ state: root.state, score: root.score, level: root.level, lines: root.lines, curType: root.curType, curX: root.curX, curY: root.curY, holdType: root.holdType, next: root.nextQueue.join(","), particles: particleModel.count, paused: root.paused, active: root.active, clearing: root.clearingRows.length, bv: root.boardVersion })
+    return JSON.stringify({ state: root.state, score: root.score, level: root.level, lines: root.lines, curType: root.curType, curX: root.curX, curY: root.curY, holdType: root.holdType, next: root.nextQueue.join(","), particles: particleModel.count, paused: root.paused, active: root.active, bv: root.boardVersion })
   }
 
   Process { id: readScoreProc; command: ["bash", "-c", "cat ~/.local/share/omarchy-tetris/highscore 2>/dev/null || echo 0"]; stdout: StdioCollector { onStreamFinished: root.highScore = parseInt(String(text || "0").trim()) || 0 } }
@@ -581,8 +568,6 @@ Item {
         for (var c = 0; c < root.cols; c++) {
           var t = getCell(r, c)
           if (t === "") continue
-          // During clear animation, skip cells in clearing rows (they'll flash)
-          if (root.clearingRows.indexOf(r) >= 0) continue
           var x = root.boardX + c * cs, y = root.boardY + r * cs, colors = root.pieceColors[t]
           var grad = ctx.createLinearGradient(x, y, x, y + cs); grad.addColorStop(0, colors[0]); grad.addColorStop(1, colors[1])
           ctx.fillStyle = grad; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2)
@@ -591,16 +576,8 @@ Item {
         }
       }
 
-      // Line clear flash
-      if (root.clearingRows.length > 0) {
-        var progress = root.clearAnimTimer / root.clearAnimDuration
-        var flashAlpha = Math.sin(progress * Math.PI) * 0.7
-        ctx.fillStyle = "rgba(255,255,255," + flashAlpha + ")"
-        for (var i = 0; i < root.clearingRows.length; i++) ctx.fillRect(root.boardX, root.boardY + root.clearingRows[i] * cs, root.cols * cs, cs)
-      }
-
       // Ghost piece
-      if (root.state === "playing" && root.clearingRows.length === 0 && root.curType !== "") {
+      if (root.state === "playing" && root.curType !== "") {
         var gy = root.ghostY()
         if (gy !== root.curY) {
           var gCells = pieceCells(root.curType, root.curRot, root.curX, gy)
