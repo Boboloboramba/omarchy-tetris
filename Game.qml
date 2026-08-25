@@ -217,9 +217,7 @@ Item {
         root.board.splice(fullRows[i] * root.cols, root.cols)
       }
       for (var j = 0; j < fullRows.length; j++) {
-        var empty = []
-        for (var cc = 0; cc < root.cols; cc++) empty.push("")
-        root.board.splice(0, 0, empty)
+        for (var cc = 0; cc < root.cols; cc++) root.board.splice(0, 0, "")
       }
       root.boardVersion++
 
