@@ -45,10 +45,6 @@ Item {
   property real lockDelay: 0.5
   property real lockTimer: 0
   property bool locking: false
-  property real dasTimer: 0
-  property int dasDir: 0
-  property real dasDelay: 0.16
-  property real dasRepeat: 0.05
 
   property bool keyLeft: false
   property bool keyRight: false
@@ -435,15 +431,9 @@ Item {
       return
     }
 
-    if (root.dasDir !== 0) {
-      root.dasTimer += dt
-      if (root.dasTimer >= root.dasDelay) {
-        var rt = root.dasTimer - root.dasDelay, reps = Math.floor(rt / root.dasRepeat)
-        if (rt - reps * root.dasRepeat < dt) {
-          if (root.dasDir === -1) root.moveLeft(); else if (root.dasDir === 1) root.moveRight()
-        }
-      }
-    }
+    // Move left/right while held (like Breakout paddle)
+    if (root.keyLeft) root.moveLeft()
+    if (root.keyRight) root.moveRight()
 
     root.dropTimer += dt
     var interval = root.keyDown ? Math.max(0.03, root.dropInterval * 0.1) : root.dropInterval
@@ -466,7 +456,7 @@ Item {
     }
   }
 
-  // ---- Input ----
+  // ---- Input (set flags only -- movement handled in tick) ----
   function handleKey(event) {
     switch (event.key) {
       case Qt.Key_Escape: if (root.onExit) root.onExit(); event.accepted = true; break
@@ -479,12 +469,11 @@ Item {
       case Qt.Key_P: if (root.state === "playing") { root.paused = !root.paused; sUi.play(); event.accepted = true }; break
       case Qt.Key_R: if (root.state === "playing") { root.startGame(); event.accepted = true }; break
       case Qt.Key_Left: case Qt.Key_A:
-        if (!root.keyLeft) { root.moveLeft(); root.dasDir = -1; root.dasTimer = 0 }
         root.keyLeft = true; event.accepted = true; break
       case Qt.Key_Right: case Qt.Key_D:
-        if (!root.keyRight) { root.moveRight(); root.dasDir = 1; root.dasTimer = 0 }
         root.keyRight = true; event.accepted = true; break
-      case Qt.Key_Down: case Qt.Key_S: root.keyDown = true; event.accepted = true; break
+      case Qt.Key_Down: case Qt.Key_S:
+        root.keyDown = true; event.accepted = true; break
       case Qt.Key_Up: case Qt.Key_W: case Qt.Key_X:
         if (root.state === "playing") root.rotate(); event.accepted = true; break
       case Qt.Key_Z: case Qt.Key_Control:
@@ -506,8 +495,8 @@ Item {
   }
   function handleKeyUp(event) {
     switch (event.key) {
-      case Qt.Key_Left: case Qt.Key_A: root.keyLeft = false; if (root.dasDir === -1) { root.dasDir = root.keyRight ? 1 : 0; root.dasTimer = 0 }; event.accepted = true; break
-      case Qt.Key_Right: case Qt.Key_D: root.keyRight = false; if (root.dasDir === 1) { root.dasDir = root.keyLeft ? -1 : 0; root.dasTimer = 0 }; event.accepted = true; break
+      case Qt.Key_Left: case Qt.Key_A: root.keyLeft = false; event.accepted = true; break
+      case Qt.Key_Right: case Qt.Key_D: root.keyRight = false; event.accepted = true; break
       case Qt.Key_Down: case Qt.Key_S: root.keyDown = false; event.accepted = true; break
     }
   }
@@ -524,7 +513,7 @@ Item {
 
   onActiveChanged: {
     if (root.active) { root.startTitle(); root.layoutBoard(); keyCatcher.forceActiveFocus(); readScoreProc.running = true }
-    else { root.paused = false; root.keyLeft = false; root.keyRight = false; root.keyDown = false; root.dasDir = 0 }
+    else { root.paused = false; root.keyLeft = false; root.keyRight = false; root.keyDown = false }
   }
   onWidthChanged: if (root.active) root.layoutBoard()
   onHeightChanged: if (root.active) root.layoutBoard()
